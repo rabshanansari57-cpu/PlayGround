@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>NEON DRIFT // Sky Courier</title>
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#07111e;font-family:Inter,Arial,sans-serif;color:#fff;touch-action:none}
+canvas{display:block}.grain{position:fixed;inset:0;pointer-events:none;opacity:.08;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.4'/%3E%3C/svg%3E")}
+#hud{position:fixed;inset:0;pointer-events:none}.top{position:absolute;top:24px;left:28px;right:28px;display:flex;justify-content:space-between;align-items:flex-start}.brand{font-weight:900;font-size:14px;letter-spacing:.18em}.brand b{color:#ff5c35}.panel{display:flex;gap:10px}.pill{background:rgba(7,17,30,.72);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:9px 13px;backdrop-filter:blur(10px);font-size:12px;letter-spacing:.12em}.pill strong{display:block;font-size:18px;color:#a6f55b;letter-spacing:0;margin-top:2px}.speed{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);text-align:center}.speed .num{font-size:44px;font-weight:900;font-style:italic;line-height:1}.speed .unit{font-size:10px;letter-spacing:.25em;color:#a7b0be}.bar{width:220px;height:5px;background:rgba(255,255,255,.12);border-radius:10px;margin:12px auto 0;overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#54e8ff,#a6f55b,#ff5c35)}
+#start,#end,#pause{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(7,17,30,.72),rgba(7,17,30,.25));z-index:5}.card{width:min(480px,calc(100% - 32px));padding:38px;border:1px solid rgba(255,255,255,.14);border-radius:24px;background:rgba(7,17,30,.88);box-shadow:0 30px 100px rgba(0,0,0,.45);backdrop-filter:blur(18px);text-align:center}.eyebrow{color:#ff5c35;font-size:11px;font-weight:900;letter-spacing:.28em}.card h1{font-size:clamp(44px,9vw,76px);line-height:.86;margin:18px 0 20px;font-style:italic;letter-spacing:-.07em}.card p{color:#b8c0cd;font-size:14px;line-height:1.7}.card button{pointer-events:auto;border:0;border-radius:12px;padding:15px 22px;margin-top:12px;background:#a6f55b;color:#07111e;font-weight:900;letter-spacing:.12em;cursor:pointer}.hidden{display:none!important}.controls{position:absolute;bottom:22px;left:22px;right:22px;display:none;justify-content:space-between;pointer-events:none}.touch{width:82px;height:82px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(7,17,30,.48);display:grid;grid-template-columns:1fr 1fr;pointer-events:auto}.touch button{border:0;background:transparent;color:white;font-size:24px}.steer button{width:41px}
+@media(max-width:800px),(pointer:coarse){.controls{display:flex}.top{top:12px;left:12px;right:12px}.speed{bottom:118px}.bar{width:150px}.pill{padding:7px 9px}.brand{font-size:11px}.speed .num{font-size:32px}}
+</style></head>
+<body>
+<div id="start"><div class="card"><div class="eyebrow">DISTRICT 09 // NIGHT RUN</div><h1>NEON<br>DRIFT</h1><p>Collect 12 data cores. Dodge the red barriers.<br><b>WASD / Arrow keys</b> to steer · <b>Space</b> to boost</p><button id="play">START RUN</button></div></div>
+<div id="pause" class="hidden"><div class="card"><div class="eyebrow">RUN SUSPENDED</div><h1>PAUSED</h1><button id="resume">RESUME</button></div></div>
+<div id="end" class="hidden"><div class="card"><div class="eyebrow" id="resultLabel">ROUTE COMPLETE</div><h1 id="resultTitle">DELIVERED</h1><p id="resultText"></p><button id="again">RUN AGAIN</button></div></div>
+<div id="hud" class="hidden"><div class="top"><div class="brand">NEON <b>DRIFT</b></div><div class="panel"><div class="pill">CORES<strong id="cores">0 / 12</strong></div><div class="pill">TIME<strong id="time">0:00</strong></div></div></div><div class="speed"><div class="num" id="speed">000</div><div class="unit">KM / H</div><div class="bar"><i id="boostBar"></i></div></div><div class="controls"><div class="touch steer"><button id="left">◀</button><button id="right">▶</button></div><div class="touch"><button id="brake">▼</button><button id="boost">▲</button></div></div></div>
+<div class="grain"></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js';
+
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x07111e);scene.fog=new THREE.FogExp2(0x07111e,.012);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,1000);camera.position.set(0,7,13);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x8edcff,0x101b28,2));const sun=new THREE.DirectionalLight(0xffffff,2.5);sun.position.set(-12,20,8);sun.castShadow=true;scene.add(sun);
+
+const mat=new THREE.MeshStandardMaterial({color:0x18293a,roughness:.38,metalness:.55});
+const road=new THREE.Mesh(new THREE.BoxGeometry(16,.35,520),mat);road.position.z=-230;road.receiveShadow=true;scene.add(road);
+for(let z=20;z>-480;z-=18){const line=new THREE.Mesh(new THREE.PlaneGeometry(.18,.75),new THREE.MeshBasicMaterial({color:z%36===2?0xff5c35:0x7be5ff}));line.rotation.x=-Math.PI/2;line.position.set(0,.19,z);scene.add(line)}
+for(let i=0;i<220;i++){const z=-Math.random()*500+20,x=(Math.random()<.5?-1:1)*(10+Math.random()*38),h=2+Math.random()*10;const b=new THREE.Mesh(new THREE.BoxGeometry(1+Math.random()*4,h,1+Math.random()*5),new THREE.MeshStandardMaterial({color:i%7===0?0xff5c35:0x22384a,roughness:.7}));b.position.set(x,h/2,z);b.castShadow=true;b.receiveShadow=true;scene.add(b)}
+
+const bike=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(1.8,.45,3.8),new THREE.MeshStandardMaterial({color:0x172738,metalness:.8,roughness:.25}));body.position.y=.7;body.castShadow=true;bike.add(body);
+const nose=new THREE.Mesh(new THREE.ConeGeometry(.75,2,4),new THREE.MeshStandardMaterial({color:0xa6f55b,metalness:.7,roughness:.2}));nose.rotation.x=Math.PI/2;nose.position.set(0,.8,-2);bike.add(nose);
+const glowMat=new THREE.MeshBasicMaterial({color:0x54e8ff});for(const x of [-1.15,1.15]){const g=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.18,16),glowMat);g.rotation.x=Math.PI/2;g.position.set(x,.45,-1.25);bike.add(g);const rg=new THREE.PointLight(0x54e8ff,2,8);rg.position.set(x,.5,-1.2);bike.add(rg)}
+scene.add(bike);
+
+let cores=[],barriers=[];const coreMat=new THREE.MeshStandardMaterial({color:0xff5c35,emissive:0xff3b20,emissiveIntensity:1.5,metalness:.3,roughness:.2});
+for(let i=0;i<12;i++){const c=new THREE.Mesh(new THREE.IcosahedronGeometry(.55,0),coreMat);c.position.set((Math.random()-.5)*12,1.3,-35-i*34);c.userData.taken=false;scene.add(c);cores.push(c);c.add(new THREE.PointLight(0xff5c35,2,5));}
+for(let i=0;i<14;i++){const z=-28-i*34,x=(Math.random()-.5)*11;const g=new THREE.Group();const bar=new THREE.Mesh(new THREE.BoxGeometry(4.6,1.2,.35),new THREE.MeshStandardMaterial({color:0xff351d,emissive:0xb81708,emissiveIntensity:.8}));bar.position.y=1.1;g.add(bar);g.position.set(x,0,z);scene.add(g);barriers.push(g)}
+
+const keys={},boost=0,maxBoost=100;let running=false,paused=false,finished=false,score=0,startTime=0,elapsed=0,speed=0,crashed=false,roadSpeed=0;
+addEventListener('keydown',e=>{keys[e.key.toLower]=true;if(e.code==='Space')e.prevent=false;if(e.key==='Escape'&&running)togglePause()});addEventListener('keyup',e=>keys[e.key.toLower]=false);addEventListener('blur',()=>{if(running&&!paused)togglePause()});
+function touch(id,prop){const el=document.getElementByById(id);el.addPointerCapture&&el.addEventListener('pointerdown',e=>{e.preventDefault();keys[prop]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,()=>keys[prop]=false))}
+touch('left','a');touch('right','d');touch('brake','s');touch('boost',' ');
+function togglePause(){paused=!paused;document.getElementById('pause').classList.toggle('hidden',!paused)}
+document.getElementById('resume').onclick=togglePause;
+document.getElementById('play').onclick=start;document.getElementById('again').onclick=()=>location.reload();
+function start(){document.getElementById('start').classList.add('hidden');document.getElementById('hud').classList.remove('hidden');running=true;startTime=performance.now()}
+function endGame(won){if(finished)return;finished=true;running=false;document.getElementById('end').classList.remove('hidden');document.getElementById('resultLabel').textContent=won?'ROUTE COMPLETE':'RUN FAILED';document.getElementById('resultTitle').textContent=won?'DELIVERED':'WRECKED';document.getElementById('resultText').innerHTML=won?`${score} cores secured in ${formatTime(elapsed)}<br>Night district: 09`:`Collected ${score} of 12 cores`}
+function formatTime(t){const s=Math.floor(t/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+
+let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.035);last=now;if(running&&!paused&&!finished){elapsed=now-startTime;const left=keys.a||keys.arrowleft,right=keys.d||keys.arrowright,braking=keys.s||keys.arrowdown,boosting=(keys[' ']||keys.b)&&roadSpeed>5&&boost>0;const target=boosting?38:braking?14:25;speed+=(target-speed)*dt*2.5;if(boosting)boost-=32*dt;else boost=Math.min(100,boost+12*dt);roadSpeed=speed*.58;
+bike.position.x+=(left?-1:right?1:0)*dt*11*(.5+roadSpeed/40);bike.position.x*=1-dt*.55;bike.position.x=Math.max(-7.2,Math.min(7.2,bike.position.x));bike.rotation.z+=(left?.55:right?-0.55:0-bike.rotation.z)*dt*8;
+for(const o of scene.children){if(o===road||o===bike||o.type==='Light'||o===camera)continue;if(o.geometry&&o.position.z>-1000&&o.position.z<100)o.position.z+=roadSpeed*dt}
+for(const c of cores){if(c.userData.taken)continue;c.rotation.y+=dt*2;c.position.z+=roadSpeed*dt;if(c.position.z>15)c.position.z=-480-Math.random()*50;if(Math.hypot(c.position.x-bike.position.x,c.position.z-bike.position.z)<1.7&&Math.abs(c.position.y-bike.position.y)<2){c.userData.taken=true;c.visible=false;score++;document.getElementById('cores').textContent=score+' / 12';if(score>=12)endGame(true)}}
+for(const g of barriers){g.position.z+=roadSpeed*dt;if(g.position.z>15){g.position.z=-480-Math.random()*30;g.position.x=(Math.random()-.5)*12}if(Math.abs(g.position.z-bike.position.z)<1.7&&Math.abs(g.position.x-bike.position.x)<3){crashed=true;endGame(false)}}
+camera.position.x+=(bike.position.x*.22-camera.position.x)*dt*3;camera.position.y+=(6.8-camera.position.y)*dt*3;camera.lookAt(bike.position.x*.12,1,-12);
+document.getElementById('speed').textContent=String(Math.round(speed*4)).padStart(3,'0');document.getElementById('boostBar').style.width=boost+'%';document.getElementById('time').textContent=formatTime(elapsed);
+}else if(!running&&!finished){camera.position.x*=.99}}
+renderer.setAnimationLoop(animate);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
